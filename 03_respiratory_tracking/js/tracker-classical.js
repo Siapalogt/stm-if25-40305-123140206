@@ -15,9 +15,6 @@ const FACE_MODEL_URL =
 export const PROC_W = 320;
 export const PROC_H = 240;
 
-/**
- * Konversi RGBA ImageData ke grayscale Float32 [0..255].
- */
 export function rgbaToGray(rgba, w, h) {
   const gray = new Float32Array(w * h);
   for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
@@ -26,10 +23,6 @@ export function rgbaToGray(rgba, w, h) {
   return gray;
 }
 
-/**
- * CLAHE-style local histogram equalization (clip-limited) di dalam kotak ROI
- * supaya tepi kerah/bahu tetap jelas di pencahayaan redup atau baju gelap.
- */
 export function applyLocalClahe(gray, w, h, rois, clipLimit = 2.5) {
   const out = new Float32Array(gray);
   for (const roi of rois) {
@@ -49,7 +42,6 @@ export function applyLocalClahe(gray, w, h, rois, clipLimit = 2.5) {
       }
     }
 
-    // Clip histogram & redistribusi kelebihan
     const limit = (clipLimit * area) / 256;
     let excess = 0;
     for (let b = 0; b < 256; b++) {
@@ -77,9 +69,6 @@ export function applyLocalClahe(gray, w, h, rois, clipLimit = 2.5) {
   return out;
 }
 
-/**
- * Gaussian Blur 3x3 ringan untuk mengurangi bintik noise kamera.
- */
 export function gaussianBlur3x3(gray, w, h) {
   const out = new Float32Array(gray.length);
   for (let y = 0; y < h; y++) {
@@ -145,10 +134,6 @@ function sampleBilinear(data, w, h, x, y) {
   return (1 - fy) * ((1 - fx) * i00 + fx * i10) + fy * ((1 - fx) * i01 + fx * i11);
 }
 
-/**
- * Deteksi titik fitur Shi-Tomasi di dalam satu ROI (koordinat piksel PROC_W x PROC_H),
- * dengan fallback kisi 4x4 jika pakaian polos (mirip 10_hidung_badut.py).
- */
 export function detectFeaturesInRoi(gray, w, h, roi, sideTag, maxCorners = 16, minDist = 6) {
   const x0 = Math.max(4, Math.floor(roi.x * w));
   const y0 = Math.max(4, Math.floor(roi.y * h));
@@ -161,7 +146,6 @@ export function detectFeaturesInRoi(gray, w, h, roi, sideTag, maxCorners = 16, m
       let ixx = 0;
       let iyy = 0;
       let ixy = 0;
-      // Structure tensor pada patch 3x3
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const idx = (y + dy) * w + (x + dx);
@@ -190,7 +174,6 @@ export function detectFeaturesInRoi(gray, w, h, roi, sideTag, maxCorners = 16, m
     }
   }
 
-  // Fallback kisi 4x4 jika fitur sudut kurang (permukaan baju terlalu polos)
   if (selected.length < 6 && x1 > x0 + 4 && y1 > y0 + 4) {
     for (let gy = 0; gy < 4; gy++) {
       for (let gx = 0; gx < 4; gx++) {
@@ -204,10 +187,6 @@ export function detectFeaturesInRoi(gray, w, h, roi, sideTag, maxCorners = 16, m
   return selected;
 }
 
-/**
- * Pyramidal Lucas-Kanade Optical Flow untuk sekumpulan titik 2D.
- * Mengembalikan titik yang berhasil dilacak beserta (dx, dy) dalam piksel level 0.
- */
 export function trackPointsLK(prevPyr, currPyr, points, winRadius = 6, iterations = 5) {
   const levels = prevPyr.length;
   const tracked = [];
@@ -230,7 +209,6 @@ export function trackPointsLK(prevPyr, currPyr, points, winRadius = 6, iteration
         break;
       }
 
-      // Hitung gradien spasial & matriks G pada gambar lama I
       let gxx = 0;
       let gyy = 0;
       let gxy = 0;
@@ -299,7 +277,6 @@ export function trackPointsLK(prevPyr, currPyr, points, winRadius = 6, iteration
         }
 
         mae = absErr / count;
-        // Persamaan normal LK: G * dv = -b
         const dvx = -(gyy * bx - gxy * by) / det;
         const dvy = -(-gxy * bx + gxx * by) / det;
         vx += dvx;
@@ -349,12 +326,11 @@ export class ClassicalShoulderTracker {
     this.loadingPromise = null;
     this.lastTimestampMs = -1;
 
-    // Default ROI (koordinat normalized 0..1) sebelum wajah ditemukan
     this.leftRoi = { x: 0.22, y: 0.58, w: 0.14, h: 0.14 };
     this.rightRoi = { x: 0.64, y: 0.58, w: 0.14, h: 0.14 };
     this.faceBox = null;
-    this.scaleRef = 0.22; // referensi lebar wajah untuk normalisasi skala
-    this.roiSource = "default"; // "face" | "manual" | "default"
+    this.scaleRef = 0.22;
+    this.roiSource = "default";
 
     this.prevPyr = null;
     this.points = [];
@@ -408,9 +384,6 @@ export class ClassicalShoulderTracker {
     this.prevPyr = null;
   }
 
-  /**
-   * Penyesuaian manual ROI lewat klik pada video (koordinat normalized 0..1).
-   */
   setManualRoiPoint(nx, ny) {
     const rw = 0.14;
     const rh = 0.14;
@@ -443,7 +416,6 @@ export class ClassicalShoulderTracker {
     const res = this.faceDetector.detectForVideo(source, ts);
     if (!res.detections || res.detections.length === 0) return false;
 
-    // Ambil wajah terbesar
     let best = res.detections[0].boundingBox;
     for (const d of res.detections) {
       const bb = d.boundingBox;
@@ -458,7 +430,6 @@ export class ClassicalShoulderTracker {
     this.faceBox = { x: fx, y: fy, w: fw, h: fh };
     this.scaleRef = Math.max(0.1, fw);
 
-    // Estimasi posisi bahu kiri & kanan di bawah kotak wajah
     const roiW = fw * 0.65;
     const roiH = fh * 0.55;
     const shoulderY = fy + fh * 1.08;
@@ -486,12 +457,10 @@ export class ClassicalShoulderTracker {
       return { status: "loading", yNorm: null };
     }
 
-    // 1. Jika ROI belum terkunci dari wajah (dan bukan manual), cari wajah
     if (this.roiSource === "default" && this.faceDetector) {
       this._tryDetectFaceRoi(source, nowMs, srcW, srcH);
     }
 
-    // 2. Resize cepat ke 320x240 lalu Grayscale + CLAHE + Blur
     this.offCtx.drawImage(source, 0, 0, PROC_W, PROC_H);
     const imgData = this.offCtx.getImageData(0, 0, PROC_W, PROC_H);
     let gray = rgbaToGray(imgData.data, PROC_W, PROC_H);
@@ -504,7 +473,6 @@ export class ClassicalShoulderTracker {
     const currPyr = buildPyramid(gray, PROC_W, PROC_H, 3);
     this.frameCounter++;
 
-    // 3. Inisialisasi atau reseed titik fitur jika belum ada / terlalu sedikit
     if (!this.prevPyr || this.points.length < 8 || this.frameCounter % 90 === 0) {
       const leftPts = detectFeaturesInRoi(gray, PROC_W, PROC_H, this.leftRoi, "L", 14, 5);
       const rightPts = detectFeaturesInRoi(gray, PROC_W, PROC_H, this.rightRoi, "R", 14, 5);
@@ -523,11 +491,9 @@ export class ClassicalShoulderTracker {
       };
     }
 
-    // 4. Lacak titik dengan Pyramidal Lucas-Kanade
     const tracked = trackPointsLK(this.prevPyr, currPyr, this.points, 6, 5);
 
     if (tracked.length < 4) {
-      // Kehilangan terlalu banyak titik -> reseed
       this.prevPyr = currPyr;
       this.points = [];
       return {
@@ -542,7 +508,6 @@ export class ClassicalShoulderTracker {
       };
     }
 
-    // 5. Filter outlier memakai median & MAD
     const dys = tracked.map((t) => t.dy);
     const dxs = tracked.map((t) => t.dx);
     const medDy = median(dys);
@@ -554,11 +519,9 @@ export class ClassicalShoulderTracker {
     const cleanDyPx = inliers.length >= 3 ? median(inliers.map((t) => t.dy)) : medDy;
     const cleanDxPx = inliers.length >= 3 ? median(inliers.map((t) => t.dx)) : medDx;
 
-    // Normalisasi terhadap tinggi frame & lebar referensi (inversi: naik = positif)
     const dyNorm = cleanDyPx / PROC_H;
     this.yCum -= dyNorm / Math.max(this.scaleRef, 0.1);
 
-    // Geser halus ROI agar tetap menempel pada bahu
     const dxNorm = cleanDxPx / PROC_W;
     this.leftRoi = this._clampRoi({
       ...this.leftRoi,

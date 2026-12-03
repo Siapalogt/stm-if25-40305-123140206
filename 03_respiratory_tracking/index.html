@@ -60,7 +60,8 @@
           <li><strong>Posisi Duduk:</strong> Duduk tegak dan rileks menghadap langsung ke kamera (hindari bersandar sambil bergerak).</li>
           <li><strong>Jarak Kamera:</strong> Atur jarak sekitar <strong>50 – 80 cm</strong> hingga kepala, leher, dan <strong>kedua bahu terlihat jelas</strong>.</li>
           <li><strong>Pencahayaan &amp; Pakaian:</strong> Pastikan cahaya cukup dari depan; baju bermotif/kerah membantu metode Klasik.</li>
-          <li><strong>Tunggu Kalibrasi:</strong> Laju napas pertama muncul setelah <strong>12 detik</strong> pengumpulan data (jendela geser 30 detik).</li>
+          <li><strong>Tunggu Kalibrasi:</strong> Laju napas pertama muncul setelah <strong>10 detik</strong> pengumpulan data (jendela geser 20 detik).</li>
+          <li><strong>Tips Uji Cepat:</strong> Bernapaslah dengan elevasi bahu yang jelas (~24–32 napas/menit untuk uji napas cepat, bukan terengah-engah terlalu dangkal) dan tekan <em>Reset Sinyal</em> setiap ganti kecepatan napas.</li>
         </ul>
       </div>
     </section>
@@ -90,7 +91,7 @@
           <div class="control-group">
             <label class="control-label" for="presetSelect">2. Pipeline Preprocessing Sinyal</label>
             <select id="presetSelect" class="select-input">
-              <option value="optimal" selected>Optimal: Resample 15Hz + Detrend + Bandpass (0.12–0.65 Hz) + SavGol</option>
+              <option value="optimal" selected>Optimal: Resample 15Hz + Detrend + Bandpass (0.10–0.75 Hz) + SavGol</option>
               <option value="detrend_ma">Menengah: Resample 15Hz + Detrend + Moving Average</option>
               <option value="raw">Tanpa Filter (Sinyal Mentah / Drift)</option>
             </select>
@@ -144,15 +145,15 @@
       <div class="card chart-card">
         <div class="chart-header">
           <div>
-            <h2>Grafik Sinyal Napas (30 Detik Terakhir)</h2>
+            <h2>Grafik Sinyal Napas (20 Detik Terakhir)</h2>
             <p class="small muted">Garis abu-abu: sinyal mentah · Garis hijau/biru: sinyal setelah preprocessing · Titik merah: puncak napas</p>
           </div>
-          <span id="bufferProgress" class="pill pill-muted">0.0 / 30 dtk</span>
+          <span id="bufferProgress" class="pill pill-muted">0.0 / 20 dtk</span>
         </div>
         <canvas id="signalChart" width="640" height="230"></canvas>
 
         <div class="fft-header">
-          <span class="small muted">Spektrum Frekuensi Napas (0,12 – 0,65 Hz / 7 – 39 BPM)</span>
+          <span class="small muted">Spektrum Frekuensi Napas (0,10 – 0,75 Hz / 6 – 45 BPM)</span>
         </div>
         <canvas id="fftChart" width="640" height="95"></canvas>
 

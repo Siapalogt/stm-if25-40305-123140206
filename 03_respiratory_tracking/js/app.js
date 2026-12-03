@@ -3,7 +3,7 @@
  * Orkestrator aplikasi Respiratory Tracking live:
  * - Mengelola izin webcam & mirror canvas
  * - Toggle Metode A (Klasik Optical Flow LK) vs Metode B (MediaPipe Pose 11 & 12)
- * - Visualisasi overlay titik/ROI bahu + grafik sinyal 30 detik + spektrum FFT
+ * - Visualisasi overlay titik/ROI bahu + grafik sinyal 20 detik + spektrum FFT
  * - Export grafik Before/After PNG & CSV untuk laporan README
  */
 
@@ -55,7 +55,6 @@ const confValueEl = document.getElementById("confValue");
 const poseTracker = new PoseShoulderTracker();
 const classicalTracker = new ClassicalShoulderTracker();
 
-// Offscreen canvas untuk cermin frame sebelum masuk ke tracker
 const mirrorCanvas = document.createElement("canvas");
 mirrorCanvas.width = 640;
 mirrorCanvas.height = 480;
@@ -64,8 +63,8 @@ const mCtx = mirrorCanvas.getContext("2d");
 let stream = null;
 let rafId = null;
 let running = false;
-let activeMethod = "pose"; // "pose" | "classical"
-let samples = []; // { t: detik, y: float }
+let activeMethod = "pose";
+let samples = [];
 let startTimeMs = 0;
 let lastFrameMs = 0;
 let fpsEma = 0;
@@ -141,7 +140,6 @@ function drawPoseOverlay(ctx, w, h, res) {
     }
   }
 
-  // Sorot bahu kiri (11) & kanan (12)
   const shoulderColor = res.status === "ok" ? "#10b981" : "#f59e0b";
   for (const [idx, label] of [
     [11, "11"],
@@ -164,7 +162,6 @@ function drawPoseOverlay(ctx, w, h, res) {
     ctx.fillText(`Bahu ${label} (${(p.visibility ?? 1).toFixed(2)})`, px + 10, py - 8);
   }
 
-  // Titik tengah bahu
   if (res.left && res.right && res.status === "ok") {
     const mx = ((res.left.x + res.right.x) / 2) * w;
     const my = ((res.left.y + res.right.y) / 2) * h;
@@ -231,7 +228,6 @@ function renderSignalChart(ctx, width, height, result, options = {}) {
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  // Grid horizontal
   ctx.strokeStyle = "#1e293b";
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
@@ -242,12 +238,10 @@ function renderSignalChart(ctx, width, height, result, options = {}) {
     ctx.stroke();
   }
 
-  // Sumbu waktu (0 .. duration)
   const times = result.times;
   const t0 = times[0];
   const dur = Math.max(1, times[times.length - 1] - t0);
 
-  // Fungsi bantu skala Y z-normalized agar mentah & bersih bisa digambar atau dipisah
   const drawSeries = (arr, color, lineWidth, labelPeakIndices = null) => {
     let minV = Infinity;
     let maxV = -Infinity;
@@ -288,12 +282,10 @@ function renderSignalChart(ctx, width, height, result, options = {}) {
   } else if (mode === "clean_only") {
     drawSeries(result.clean, "#10b981", 2.4, result.peaks);
   } else {
-    // Combined: raw tipis di belakang, clean terang di depan
     drawSeries(result.rawDisplay, "rgba(148, 163, 184, 0.42)", 1.3, null);
     drawSeries(result.clean, "#10b981", 2.3, result.peaks);
   }
 
-  // Label sumbu X
   ctx.fillStyle = "#64748b";
   ctx.font = "11px Inter, sans-serif";
   ctx.textAlign = "left";
@@ -341,7 +333,6 @@ function renderFftChart(result) {
   fCtx.fill();
   fCtx.stroke();
 
-  // Garis BPM dominan
   if (result.fftBpm) {
     const peakHz = result.fftBpm / 60;
     const px = padL + ((peakHz - RESP_LOW_HZ) / (RESP_HIGH_HZ - RESP_LOW_HZ)) * plotW;
@@ -356,11 +347,11 @@ function renderFftChart(result) {
   fCtx.fillStyle = "#64748b";
   fCtx.font = "10px Inter, sans-serif";
   fCtx.textAlign = "left";
-  fCtx.fillText("7 BPM", padL, h - 4);
+  fCtx.fillText("6 BPM", padL, h - 4);
   fCtx.textAlign = "center";
-  fCtx.fillText("20 BPM", padL + plotW * 0.4, h - 4);
+  fCtx.fillText("25 BPM", padL + plotW * 0.49, h - 4);
   fCtx.textAlign = "right";
-  fCtx.fillText("39 BPM", w - padR, h - 4);
+  fCtx.fillText("45 BPM", w - padR, h - 4);
 }
 
 function updateMetricsUI(result) {
@@ -393,7 +384,6 @@ function mainLoop(nowMs) {
   if (!running) return;
 
   if (video.readyState >= 2) {
-    // Hitung FPS
     if (lastFrameMs > 0) {
       const dt = Math.max(1, nowMs - lastFrameMs);
       const instFps = 1000 / dt;
@@ -402,7 +392,6 @@ function mainLoop(nowMs) {
     }
     lastFrameMs = nowMs;
 
-    // Gambar video ter-mirror ke mirrorCanvas
     const vw = mirrorCanvas.width;
     const vh = mirrorCanvas.height;
     mCtx.save();
@@ -411,7 +400,6 @@ function mainLoop(nowMs) {
     mCtx.drawImage(video, 0, 0, vw, vh);
     mCtx.restore();
 
-    // Salin ke tampilan utama videoCanvas
     vCtx.drawImage(mirrorCanvas, 0, 0, videoCanvas.width, videoCanvas.height);
 
     const tSec = (nowMs - startTimeMs) / 1000;
@@ -428,14 +416,12 @@ function mainLoop(nowMs) {
 
     if (trackRes.status === "ok" && trackRes.yNorm !== null) {
       samples.push({ t: tSec, y: trackRes.yNorm });
-      // Simpan maksimal 35 detik terakhir agar memori tetap ringan
       const cutoff = tSec - (DEFAULT_WINDOW_SEC + 5);
       while (samples.length > 0 && samples[0].t < cutoff) {
         samples.shift();
       }
     }
 
-    // Update pengolahan sinyal & grafik real-time (~10 Hz)
     if (nowMs - lastSignalDrawMs >= 100 && samples.length >= 2) {
       lastSignalDrawMs = nowMs;
       const result = processSignalPipeline(samples, {
@@ -454,7 +440,6 @@ function mainLoop(nowMs) {
         updateMetricsUI(result);
       }
 
-      // Update status bar
       if (trackRes.status === "no_pose") {
         setStatus("warn", "⚠️", "Tubuh tidak terdeteksi. Pastikan posisi menghadap kamera dan kedua bahu terlihat.");
       } else if (trackRes.status === "low_visibility") {
@@ -494,7 +479,6 @@ async function startCamera() {
     videoCanvas.width = vw;
     videoCanvas.height = vh;
 
-    // Muat tracker aktif (dan siapkan tracker cadangan di latar belakang)
     if (activeMethod === "pose") {
       await poseTracker.init((msg) => setStatus("collecting", "⏳", msg));
       classicalTracker.init();
@@ -534,7 +518,6 @@ function stopCamera() {
   setStatus("idle", "ℹ️", "Kamera dihentikan.");
 }
 
-// Event Listeners
 btnStartCam.addEventListener("click", startCamera);
 btnStopCam.addEventListener("click", stopCamera);
 btnResetBuffer.addEventListener("click", resetSignalBuffer);
@@ -543,7 +526,6 @@ btnAutoRoi.addEventListener("click", () => {
   resetSignalBuffer();
 });
 
-// Toggle Metode A vs B
 methodButtons.forEach((btn) => {
   btn.addEventListener("click", async () => {
     const newMethod = btn.dataset.method;
@@ -566,7 +548,6 @@ methodButtons.forEach((btn) => {
   });
 });
 
-// Penyesuaian manual ROI pada mode Klasik dengan klik di videoCanvas
 videoCanvas.addEventListener("click", (e) => {
   if (!running || activeMethod !== "classical") return;
   const rect = videoCanvas.getBoundingClientRect();
@@ -576,7 +557,6 @@ videoCanvas.addEventListener("click", (e) => {
   resetSignalBuffer();
 });
 
-// Export grafik Before vs After (PNG) untuk laporan README
 btnExportPng.addEventListener("click", () => {
   if (!lastPipelineResult || !lastPipelineResult.ready) return;
   const res = lastPipelineResult;
@@ -596,7 +576,6 @@ btnExportPng.addEventListener("click", () => {
     32
   );
 
-  // Panel Atas: Sebelum Preprocessing
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "bold 14px Inter, sans-serif";
   const rawTxt = res.rawBpm !== null ? `${res.rawBpm.toFixed(1)} BPM` : "--";
@@ -608,13 +587,12 @@ btnExportPng.addEventListener("click", () => {
   renderSignalChart(topChart.getContext("2d"), 912, 195, res, { mode: "raw_only" });
   ctx.drawImage(topChart, 24, 74);
 
-  // Panel Bawah: Sesudah Preprocessing
   ctx.fillStyle = "#6ee7b7";
   ctx.font = "bold 14px Inter, sans-serif";
   const pTxt = res.peakBpm !== null ? `${res.peakBpm.toFixed(1)} BPM` : "--";
   const fTxt = res.fftBpm !== null ? `${res.fftBpm.toFixed(1)} BPM` : "--";
   ctx.fillText(
-    `2. Sesudah Preprocessing (Resample 15Hz + Detrend + Bandpass 0.12-0.65 Hz + SavGol) | Peak: ${pTxt} | FFT: ${fTxt}`,
+    `2. Sesudah Preprocessing (Resample 15Hz + Detrend + Bandpass 0.10-0.75 Hz + SavGol) | Peak: ${pTxt} | FFT: ${fTxt}`,
     24,
     302
   );
@@ -639,7 +617,6 @@ btnExportPng.addEventListener("click", () => {
   link.click();
 });
 
-// Export CSV untuk dokumentasi & eksperimen
 btnExportCsv.addEventListener("click", () => {
   if (!lastPipelineResult) return;
   const r = lastPipelineResult;

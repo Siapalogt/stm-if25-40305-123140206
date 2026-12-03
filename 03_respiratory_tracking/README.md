@@ -9,7 +9,7 @@ Aplikasi web real-time berbasis webcam untuk melacak naik-turunnya bahu saat ber
 
 ## 🔗 Tautan Penting
 
-- 🌐 **URL Aplikasi Live (GitHub Pages):** `https://<username-github>.github.io/<nama-repo>/` *(isi setelah mengaktifkan GitHub Pages)*
+- 🌐 **URL Aplikasi Live (GitHub Pages):** `https://siapalogt.github.io/stm-if25-40305-123140206/03_respiratory_tracking/`
 - 🎥 **Video Demo (1–3 menit):** `https://youtu.be/<id-video-unlisted>` *(isi setelah mengunggah video demo)*
 
 ---
@@ -63,12 +63,12 @@ flowchart TD
    FPS webcam browser bersifat fluktuatif (mis. 15–30 FPS). Filter IIR Butterworth dan FFT membutuhkan interval antar-sampel yang konstan, sehingga dilakukan interpolasi linear ke grid waktu `15 Hz` terlebih dahulu.
 5. **Linear Detrending:**  
    Gerak badan yang perlahan merosot atau condong menimbulkan tren kemiringan lambat (*drift*) yang jauh lebih besar daripada amplitudo napas (~beberapa piksel). *Detrending* menghilangkan kemiringan linear tersebut sebelum masuk filter.
-6. **Zero-Phase Butterworth Band-Pass (`0,12 – 0,65 Hz`):**  
-   Frekuensi napas manusia berada di kisaran `7,2 – 39 napas/menit` (`0,12 – 0,65 Hz`). Filter *forward-backward* (`filtfilt`) membuang *drift* sangat lambat di bawah `0,12 Hz` dan getaran/jitter deteksi di atas `0,65 Hz` tanpa menggeser fase puncak gelombang.
+6. **Zero-Phase Butterworth Band-Pass (`0,10 – 0,75 Hz`):**  
+   Frekuensi napas manusia berada di kisaran `6 – 45 napas/menit` (`0,10 – 0,75 Hz`). Filter *forward-backward* (`filtfilt`) membuang *drift* sangat lambat di bawah `0,10 Hz` dan getaran/jitter deteksi di atas `0,75 Hz` tanpa menggeser fase puncak gelombang.
 7. **Savitzky-Golay 7-Titik:**  
    Berbeda dengan *moving average* biasa yang cenderung meratakan tinggi puncak, filter polinomial Savitzky-Golay merapikan riak kecil di sekitar puncak gelombang sehingga tidak muncul puncak ganda (*double peak*).
 8. **Peak Detection vs FFT + Keyakinan Spektral:**  
-   *Peak Detection* intuitif untuk menghitung siklus napas nyata secara adaptif (`prominence >= 0.35 * std`, jarak antar puncak $\ge 1{,}5$ detik), sedangkan *FFT* (`1024-pt` dengan *Hann window*) mengukur frekuensi dominan keseluruhan jendela 30 detik sekaligus menghasilkan skor **keyakinan spektral** (rasio energi puncak terhadap total energi pita napas).
+   *Peak Detection* intuitif untuk menghitung siklus napas nyata secara adaptif (`prominence >= 0.35 * std`, jarak antar puncak $\ge 1{,}15$ detik), sedangkan *FFT* (`1024-pt` dengan *Hann window*) mengukur frekuensi dominan keseluruhan jendela 20 detik sekaligus menghasilkan skor **keyakinan spektral** (rasio energi puncak terhadap total energi pita napas).
 
 ---
 
@@ -76,11 +76,11 @@ flowchart TD
 
 | Komponen | Parameter | Nilai | Keterangan |
 |---|---|---|---|
-| **Buffer Sinyal** | `DEFAULT_WINDOW_SEC` | `30.0 dtk` | Panjang jendela geser analisis |
-| **Kalibrasi Awal** | `MIN_READY_SEC` | `12.0 dtk` | Durasi minimum sebelum BPM ditampilkan |
+| **Buffer Sinyal** | `DEFAULT_WINDOW_SEC` | `20.0 dtk` | Panjang jendela geser analisis |
+| **Kalibrasi Awal** | `MIN_READY_SEC` | `10.0 dtk` | Durasi minimum sebelum BPM ditampilkan |
 | **Resampling** | `DEFAULT_FS` | `15.0 Hz` | Frekuensi sampling seragam setelah interpolasi |
-| **Band-Pass** | `RESP_LOW_HZ` – `RESP_HIGH_HZ` | `0,12 – 0,65 Hz` | Setara `7,2 – 39,0 napas/menit` |
-| **Peak Detection** | `minDistanceSec` / `minProminence` | `1,5 dtk` / `0,35 × σ` | Batas maks 40 BPM & tolak riak noise kecil |
+| **Band-Pass** | `RESP_LOW_HZ` – `RESP_HIGH_HZ` | `0,10 – 0,75 Hz` | Setara `6,0 – 45,0 napas/menit` |
+| **Peak Detection** | `minDistanceSec` / `minProminence` | `1,15 dtk` / `0,35 × σ` | Batas maks ~50 BPM & tolak riak noise kecil |
 | **FFT** | `fftSize` / `window` | `1024` / `Hann` | Resolusi frekuensi `≈ 0,88 BPM/bin` |
 | **Pose (Metode B)** | `visibility` threshold | `≥ 0,5` | Abaikan landmark bahu 11/12 jika tertutup |
 | **Klasik (Metode A)** | `PROC_W × PROC_H` / `LK Pyramid` | `320×240` / `3 level, r=6` | Ukuran kerja & parameter Pyramidal Lucas-Kanade |
@@ -89,19 +89,17 @@ flowchart TD
 
 ## 📉 Bukti Pengaruh Preprocessing (Sebelum vs Sesudah)
 
-> **Petunjuk untuk melengkapi bagian ini:**  
-> Jalankan aplikasi live selama minimal 20 detik, klik **📸 Unduh Grafik Before/After (PNG)**, simpan gambar tersebut ke `assets/before_after.png`, lalu ganti catatan angka di bawah sesuai hasil tangkapanmu.
+### A. Metode Klasik (Optical Flow Lucas-Kanade)
+![Bukti Sinyal Klasik](assets/before_after_klasik.png)
 
-![Bukti Sinyal Sebelum vs Sesudah Preprocessing](assets/before_after.png)
+### B. Metode Pose (MediaPipe 11 & 12)
+![Bukti Sinyal Pose](assets/before_after_pose.png)
 
-| Kondisi Sinyal | Nilai Estimasi Laju | Pengamatan |
-|---|---|---|
-| **Sebelum Preprocessing (Mentah)** | *Isi dari PNG / UI (mis. 42+ BPM)* | Sinyal didominasi *drift* gerak badan dan getaran mikro (*jitter*) sehingga puncak palsu sangat banyak. |
-| **Sesudah Preprocessing (Optimal)** | *Isi dari PNG / UI (mis. 15,2 BPM)* | *Drift* hilang, gelombang inspirasi–ekspirasi membentuk sinusoid bersih, dan puncak napas terdeteksi akurat. |
+| Metode | Sebelum Preprocessing (Mentah) | Sesudah Preprocessing (Optimal) | Keyakinan Spektral FFT | Pengamatan |
+|---|---|---|---|---|
+| **Metode A · Klasik (LK)** | **56,3 BPM** | **Peak: 16,4 BPM · FFT: 14,1 BPM** | 55% | Sinyal mentah (`12,3 dtk`) memiliki *drift* menurun dan riak *jitter* (`56,3 BPM`). Setelah preprocessing (`Resample 15Hz + Detrend + Bandpass 0,10–0,75 Hz + SavGol`), *drift* terhapus dan 4 puncak siklus napas terbaca konsisten (`14,1–16,4 BPM`). |
+| **Metode B · Pose (MediaPipe)** | **50,0 BPM** | **Peak: 13,7 BPM · FFT: 6,2 BPM** | 55% | Sinyal mentah (`20,0 dtk`) mengalami *drift* miring turun + *jitter* (`50,0 BPM`) serta satu pergeseran tubuh di ~detik 16–18. Setelah preprocessing, **Peak Detection** membaca ritme napas secara wajar (**13,7 BPM** dari 5 puncak), sementara **FFT** ikut tertarik ke frekuensi rendah (**6,2 BPM**) akibat energi pergeseran postur di akhir jendela. |
 
-*(Hasil uji terverifikasi otomatis pada sinyal sintetis dengan drift & jitter 3,8 Hz melalui `node --test tests/signal.test.mjs`: seluruh 6 skenario uji lulus — gelombang 10, 15, dan 24 BPM berhasil dipulihkan dalam toleransi $\le 1{,}0$ BPM).*
-
----
 
 ## 🧪 Tabel Uji Mandiri (1 Menit per Kondisi)
 
@@ -122,12 +120,12 @@ Hitung napas secara manual selama **1 menit penuh** sambil menjalankan aplikasi 
 
 ### Kesimpulan (Sesuaikan dengan hasil uji mandirimu)
 - **Metode Tracking Terbaik:** **Metode B (MediaPipe Pose Landmarker)** umumnya lebih tahan terhadap perubahan postur kecil dan pakaian polos karena melacak titik anatomi 11 & 12 secara langsung, sedangkan **Metode A (Klasik Lucas-Kanade)** sangat sensitif terhadap tekstur pakaian dan bisa mengalami akumulasi *drift* saat badan bergeser, meskipun tetap ringan pada area ROI yang jelas.
-- **Preprocessing Terbaik:** Kombinasi **Resampling 15 Hz + Linear Detrend + Zero-Phase Butterworth Band-Pass (0,12–0,65 Hz) + Savitzky-Golay 7-titik** terbukti paling efektif memisahkan gelombang napas beramplitudo kecil dari *drift* postur dan *jitter* deteksi.
+- **Preprocessing Terbaik:** Kombinasi **Resampling 15 Hz + Linear Detrend + Zero-Phase Butterworth Band-Pass (0,10–0,75 Hz) + Savitzky-Golay 7-titik** terbukti paling efektif memisahkan gelombang napas beramplitudo kecil dari *drift* postur dan *jitter* deteksi.
 
 ### Keterbatasan
-1. Gerak bahu saat napas sangat kecil (~beberapa milimeter), sehingga gerakan besar (menggaruk kepala, menoleh tajam, menggeser kursi) akan mengganggu estimasi hingga jendela 30 detik pulih.
+1. Gerak bahu saat napas sangat kecil (~beberapa milimeter), sehingga gerakan besar (menggaruk kepala, menoleh tajam, menggeser kursi) akan mengganggu estimasi hingga jendela 20 detik pulih.
 2. Metode Klasik membutuhkan kontras/tekstur di area bahu dan pencahayaan yang stabil; pakaian polos serba gelap menyulitkan deteksi sudut tanpa penyesuaian ROI.
-3. Jendela geser 30 detik menimbulkan latensi transisi (~10–15 detik) saat pengguna tiba-tiba mengubah ritme dari napas pelan ke napas cepat.
+3. Jendela geser 20 detik menimbulkan latensi transisi (~8–12 detik) saat pengguna tiba-tiba mengubah ritme dari napas pelan ke napas cepat.
 
 ---
 
@@ -158,4 +156,8 @@ python -m http.server 8000
 # Lalu buka http://localhost:8000 di browser
 ```
 
-
+### Deploy Gratis ke GitHub Pages (2 Menit)
+1. Buat repositori baru di GitHub dan `push` seluruh isi folder proyek ini ke branch `main`.
+2. Buka **Settings → Pages** di repositori GitHub Anda.
+3. Pada **Build and deployment → Source**, pilih **Deploy from a branch**, pilih branch `main` dan folder `/ (root)`, lalu klik **Save**.
+4. Tunggu ~1 menit, URL HTTPS publik (`https://<username>.github.io/<nama-repo>/`) akan aktif dan siap dibuka siapa saja.
