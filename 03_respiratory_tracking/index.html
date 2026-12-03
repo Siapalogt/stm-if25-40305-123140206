@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Respiratory Tracking — Gerak Bahu Live</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Respiratory Tracking dari Gerak Bahu</h1>
+        <p class="subtitle">IF25-40305 Sistem Teknologi Multimedia · Pelacakan Napas Live via Webcam</p>
+      </div>
+    </div>
+    <div class="privacy-badge" title="Semua frame kamera diproses langsung di browser Anda">
+      🔒 100% Lokal di Browser · Video Tidak Disimpan/Diunggah
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Kolom Kiri: Video Live + Petunjuk -->
+    <section class="card video-section">
+      <div class="card-header">
+        <div class="header-left">
+          <h2>Kamera Live &amp; Pelacakan Bahu</h2>
+          <span id="fpsBadge" class="pill pill-muted">0 FPS</span>
+        </div>
+        <div class="video-actions">
+          <button id="btnStartCam" class="btn btn-primary">▶ Mulai Kamera</button>
+          <button id="btnStopCam" class="btn btn-secondary" disabled>⏹ Hentikan</button>
+          <button id="btnAutoRoi" class="btn btn-outline" title="Deteksi ulang wajah untuk ROI bahu" disabled>
+            🎯 Auto-ROI
+          </button>
+          <button id="btnResetBuffer" class="btn btn-outline" title="Kosongkan buffer sinyal" disabled>
+            ↺ Reset Sinyal
+          </button>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper">
+        <video id="webcamVideo" playsinline muted style="display:none;"></video>
+        <canvas id="videoCanvas" width="640" height="480"></canvas>
+        <div id="camOverlayHint" class="cam-overlay-hint">
+          <p>Klik <strong>Mulai Kamera</strong> lalu izinkan akses webcam browser Anda.</p>
+          <p class="small">Pada metode <strong>Klasik</strong>, Anda juga dapat mengklik area bahu di video untuk menyesuaikan ROI secara manual.</p>
+        </div>
+      </div>
+
+      <div id="statusBar" class="status-bar status-idle">
+        <span id="statusIcon">ℹ️</span>
+        <span id="statusText">Kamera belum aktif. Tekan "Mulai Kamera" untuk memulai.</span>
+      </div>
+
+      <div class="guide-box">
+        <h3>📋 Petunjuk Singkat Pengukuran</h3>
+        <ul>
+          <li><strong>Posisi Duduk:</strong> Duduk tegak dan rileks menghadap langsung ke kamera (hindari bersandar sambil bergerak).</li>
+          <li><strong>Jarak Kamera:</strong> Atur jarak sekitar <strong>50 – 80 cm</strong> hingga kepala, leher, dan <strong>kedua bahu terlihat jelas</strong>.</li>
+          <li><strong>Pencahayaan &amp; Pakaian:</strong> Pastikan cahaya cukup dari depan; baju bermotif/kerah membantu metode Klasik.</li>
+          <li><strong>Tunggu Kalibrasi:</strong> Laju napas pertama muncul setelah <strong>12 detik</strong> pengumpulan data (jendela geser 30 detik).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Kolom Kanan: Kontrol, Metrik Laju Napas, dan Grafik Real-Time -->
+    <section class="right-col">
+      <!-- Panel Kontrol Toggle -->
+      <div class="card controls-card">
+        <h2>Pengaturan Metode &amp; Preprocessing</h2>
+
+        <div class="control-group">
+          <label class="control-label">1. Metode Tracking Bahu (Wajib Toggle)</label>
+          <div class="segmented" id="methodToggle">
+            <button type="button" class="seg-btn active" data-method="pose">
+              🟢 Metode B · Pose (MediaPipe 11 &amp; 12)
+            </button>
+            <button type="button" class="seg-btn" data-method="classical">
+              🔵 Metode A · Klasik (Optical Flow LK)
+            </button>
+          </div>
+          <p id="methodDesc" class="control-hint">
+            Menggunakan MediaPipe Pose Landmarker (titik 11 &amp; 12) dengan filter visibility &ge; 0,5 dan normalisasi lebar bahu.
+          </p>
+        </div>
+
+        <div class="control-row">
+          <div class="control-group">
+            <label class="control-label" for="presetSelect">2. Pipeline Preprocessing Sinyal</label>
+            <select id="presetSelect" class="select-input">
+              <option value="optimal" selected>Optimal: Resample 15Hz + Detrend + Bandpass (0.12–0.65 Hz) + SavGol</option>
+              <option value="detrend_ma">Menengah: Resample 15Hz + Detrend + Moving Average</option>
+              <option value="raw">Tanpa Filter (Sinyal Mentah / Drift)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="estimatorSelect">3. Estimator Laju Napas</label>
+            <select id="estimatorSelect" class="select-input">
+              <option value="peaks" selected>Peak Detection (Jarak Antar-Puncak)</option>
+              <option value="fft">FFT Spektrum (Frekuensi Dominan)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Metrik BPM -->
+      <div class="metrics-grid">
+        <div class="card metric-main">
+          <span class="metric-label">Laju Napas Terukur</span>
+          <div class="metric-value-row">
+            <span id="bpmValue" class="metric-number">--</span>
+            <span class="metric-unit">napas / menit</span>
+          </div>
+          <div id="bpmCategory" class="metric-sub">Menunggu data...</div>
+        </div>
+
+        <div class="card metric-compare">
+          <span class="metric-label">Perbandingan Real-Time</span>
+          <div class="compare-list">
+            <div class="compare-item">
+              <span>Sebelum Filter (Mentah):</span>
+              <strong id="rawBpmValue">--</strong>
+            </div>
+            <div class="compare-item">
+              <span>Peak Detection:</span>
+              <strong id="peakBpmValue">--</strong>
+            </div>
+            <div class="compare-item">
+              <span>FFT Spektrum:</span>
+              <strong id="fftBpmValue">--</strong>
+            </div>
+            <div class="compare-item">
+              <span>Keyakinan Spektral:</span>
+              <strong id="confValue">--</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grafik Sinyal Real-Time -->
+      <div class="card chart-card">
+        <div class="chart-header">
+          <div>
+            <h2>Grafik Sinyal Napas (30 Detik Terakhir)</h2>
+            <p class="small muted">Garis abu-abu: sinyal mentah · Garis hijau/biru: sinyal setelah preprocessing · Titik merah: puncak napas</p>
+          </div>
+          <span id="bufferProgress" class="pill pill-muted">0.0 / 30 dtk</span>
+        </div>
+        <canvas id="signalChart" width="640" height="230"></canvas>
+
+        <div class="fft-header">
+          <span class="small muted">Spektrum Frekuensi Napas (0,12 – 0,65 Hz / 7 – 39 BPM)</span>
+        </div>
+        <canvas id="fftChart" width="640" height="95"></canvas>
+
+        <div class="export-bar">
+          <button id="btnExportPng" class="btn btn-outline" disabled>
+            📸 Unduh Grafik Before/After (PNG)
+          </button>
+          <button id="btnExportCsv" class="btn btn-outline" disabled>
+            💾 Unduh Data Sinyal (CSV)
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Dikembangkan untuk Tugas 3 Sistem Teknologi Multimedia (IF25-40305) · Referensi Modul 10, 12, dan 13</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
