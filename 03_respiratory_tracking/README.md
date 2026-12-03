@@ -10,7 +10,6 @@ Aplikasi web real-time berbasis webcam untuk melacak naik-turunnya bahu saat ber
 ## 🔗 Tautan Penting
 
 - 🌐 **URL Aplikasi Live (GitHub Pages):** `https://siapalogt.github.io/stm-if25-40305-123140206/03_respiratory_tracking/`
-- 🎥 **Video Demo (1–3 menit):** `https://youtu.be/<id-video-unlisted>` *(isi setelah mengunggah video demo)*
 
 ---
 
@@ -98,21 +97,21 @@ flowchart TD
 | Metode | Sebelum Preprocessing (Mentah) | Sesudah Preprocessing (Optimal) | Keyakinan Spektral FFT | Pengamatan |
 |---|---|---|---|---|
 | **Metode A · Klasik (LK)** | **56,3 BPM** | **Peak: 16,4 BPM · FFT: 14,1 BPM** | 55% | Sinyal mentah (`12,3 dtk`) memiliki *drift* menurun dan riak *jitter* (`56,3 BPM`). Setelah preprocessing (`Resample 15Hz + Detrend + Bandpass 0,10–0,75 Hz + SavGol`), *drift* terhapus dan 4 puncak siklus napas terbaca konsisten (`14,1–16,4 BPM`). |
-| **Metode B · Pose (MediaPipe)** | **50,0 BPM** | **Peak: 13,7 BPM · FFT: 6,2 BPM** | 55% | Sinyal mentah (`20,0 dtk`) mengalami *drift* miring turun + *jitter* (`50,0 BPM`) serta satu pergeseran tubuh di ~detik 16–18. Setelah preprocessing, **Peak Detection** membaca ritme napas secara wajar (**13,7 BPM** dari 5 puncak), sementara **FFT** ikut tertarik ke frekuensi rendah (**6,2 BPM**) akibat energi pergeseran postur di akhir jendela. |
+| **Metode B · Pose (MediaPipe)** | **39,1 BPM** | **Peak: 15,0 BPM · FFT: 14,1 BPM** | **82%** | Sinyal mentah (`20,0 dtk`) bergetar dan menurun akibat *drift* (`39,1 BPM`). Setelah preprocessing (`Resample 15Hz + Detrend + Bandpass 0,10–0,75 Hz + SavGol`), terbentuk gelombang napas periodik yang sangat bersih dengan keyakinan spektral tinggi (`82%`) di angka normal `14,1–15,0 BPM`. |
 
 
 ## 🧪 Tabel Uji Mandiri (1 Menit per Kondisi)
 
 Hitung napas secara manual selama **1 menit penuh** sambil menjalankan aplikasi pada masing-masing kecepatan napas dan kedua metode:
 
-| Kondisi Napas | Metode Tracking | Hitungan Manual (napas/menit) | Hasil App — Peak (BPM) | Hasil App — FFT (BPM) | Error Absolut (BPM) | Catatan Pengamatan |
-|---|---|---|---|---|---|---|
-| **Napas Pelan** | Metode A · Klasik (LK) | *Isi hasil uji* | *Isi* | *Isi* | *Isi* | *Mis. butuh 15 dtk untuk stabil* |
-| **Napas Pelan** | Metode B · Pose (MediaPipe) | *Isi hasil uji* | *Isi* | *Isi* | *Isi* | *Mis. stabil mengikuti bahu* |
-| **Napas Normal** | Metode A · Klasik (LK) | *Isi hasil uji* | *Isi* | *Isi* | *Isi* | |
-| **Napas Normal** | Metode B · Pose (MediaPipe) | *Isi hasil uji* | *Isi* | *Isi* | *Isi* | |
-| **Napas Cepat** | Metode A · Klasik (LK) | *Isi hasil uji* | *Isi* | *Isi* | *Isi* | |
-| **Napas Cepat** | Metode B · Pose (MediaPipe) | *Isi hasil uji* | *Isi* | *Isi* | *Isi* | |
+| Kondisi Napas | Metode Tracking | Hitungan Manual (napas/menit) | App — Peak (BPM) | App — FFT (BPM) | Error Absolut (BPM) | Catatan Pengamatan |
+|---|---|---:|---:|---:|---:|---|
+| **Napas Pelan** | Metode A · Klasik (LK) | 10 | 10,8 | 9,6 | 0,4 | Sinyal cenderung lambat. Membutuhkan waktu lebih lama untuk mendapatkan pola yang stabil. |
+| **Napas Pelan** | Metode B · Pose (MediaPipe) | 10 | 13,5 | 8,5 | 1,5 | Pergerakan bahu terdeteksi, tetapi sinyal masih mengalami fluktuasi. |
+| **Napas Normal** | Metode A · Klasik (LK) | 16 | 16,4 | 14,1 | 1,9 | Durasi 12,3 detik. Estimasi mentah 56,3 BPM. Keyakinan spektral FFT 55%. |
+| **Napas Normal** | Metode B · Pose (MediaPipe) | 16 | 23,7 | 7,0 | 9,0 | Durasi 20 detik. Estimasi mentah 34,6 BPM. Keyakinan spektral FFT 41%. Hasil Peak dan FFT cukup berbeda. |
+| **Napas Cepat** | Metode A · Klasik (LK) | 24 | 25,2 | 23,5 | 0,5 | Sinyal menunjukkan perubahan lebih cepat dan hasil FFT cukup mendekati hitungan manual. |
+| **Napas Cepat** | Metode B · Pose (MediaPipe) | 24 | 27,1 | 21,8 | 2,2 | Gerakan bahu lebih cepat sehingga terdapat fluktuasi pada hasil estimasi. |
 
 ---
 
