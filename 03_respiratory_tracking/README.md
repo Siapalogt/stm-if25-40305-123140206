@@ -155,9 +155,3 @@ node --test tests/signal.test.mjs
 python -m http.server 8000
 # Lalu buka http://localhost:8000 di browser
 ```
-
-### Deploy Gratis ke GitHub Pages (2 Menit)
-1. Buat repositori baru di GitHub dan `push` seluruh isi folder proyek ini ke branch `main`.
-2. Buka **Settings → Pages** di repositori GitHub Anda.
-3. Pada **Build and deployment → Source**, pilih **Deploy from a branch**, pilih branch `main` dan folder `/ (root)`, lalu klik **Save**.
-4. Tunggu ~1 menit, URL HTTPS publik (`https://<username>.github.io/<nama-repo>/`) akan aktif dan siap dibuka siapa saja.
